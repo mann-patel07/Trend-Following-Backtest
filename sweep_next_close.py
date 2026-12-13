@@ -1,9 +1,4 @@
-"""Sweep with each trade filled one day later.
-
-Runs the same grid as sweep.py with lag=2, so a signal from the close of day
-t is filled at the close of day t+1. Run as `python sweep_next_close.py`;
-writes results/sweep_results_next_close.csv.
-"""
+# same grid as sweep.py but the signal from day t's close is filled at day t+1's close
 
 import os
 

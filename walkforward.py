@@ -1,8 +1,5 @@
-"""Walk-forward test of the moving average crossover. Added after the first version (see UPGRADE_PLAN.md).
-
-Each year Y from 2021 to 2025, the window pair with the highest Sharpe ratio (excess over T-bills) over
-2020-01-01 to the end of year Y-1 is chosen and traded during year Y. Costs and fills are as in sweep.py.
-"""
+"""Walk-forward: each year Y (2021-2025) trade the pair with the best Sharpe from 2020 through Y-1.
+The sweep picks pairs with hindsight, this doesn't. Plan in UPGRADE_PLAN.md."""
 import json
 import math
 import os
@@ -23,15 +20,11 @@ def pair_list():
 
 
 def run_pairs(prices, rf_daily, pairs, cost_bps=sweep.COST_BPS):
-    """backtest() result for every pair, lag 1, exactly as in the sweep."""
     return {p: bt.backtest(prices, p[0], p[1], cost_bps=cost_bps, rf_daily=rf_daily, lag=1) for p in pairs}
 
 
 def choose_pair(results, rf, year, first_train_year=FIRST_TRAIN_YEAR):
-    """Pair with the highest training Sharpe. Ties go to the smaller long window, then the smaller short window.
-
-    Returns (short, long, train_sharpe). Only days from first_train_year to year - 1 are used.
-    """
+    # ties -> smaller long window, then smaller short window, so the choice is deterministic
     best = None
     for (s, l), res in results.items():
         days = res.index[(res.index.year >= first_train_year) & (res.index.year <= year - 1)]
@@ -45,11 +38,8 @@ def choose_pair(results, rf, year, first_train_year=FIRST_TRAIN_YEAR):
 
 
 def stitch(ret, rf, results, choice_by_year, test_days, cost_bps=sweep.COST_BPS):
-    """Stitched position and daily return over test_days.
-
-    pos[t] is the chosen pair's position on day t. The position before the first test day is the pair chosen
-    for the first test year, taken on the last trading day before it.
-    """
+    # need the position on the day before the first test day, otherwise day one
+    # would look like a fresh entry and get charged a cost it might not have paid
     years = test_days.year
     pos = pd.Series(0.0, index=test_days)
     for y in sorted(set(years)):
@@ -71,14 +61,13 @@ def metrics(r, rf_days):
 
 
 def sign_test_p(k, n):
-    """Two-sided exact binomial p-value against p = 0.5."""
+    # exact two-sided binomial, n is only 29 so no normal approximation
     lower = sum(math.comb(n, i) for i in range(0, k + 1)) / 2 ** n
     upper = sum(math.comb(n, i) for i in range(k, n + 1)) / 2 ** n
     return min(1.0, 2 * min(lower, upper))
 
 
 def walkforward_ticker(prices, rf_daily, pairs=None, test_years=TEST_YEARS):
-    """Full walk-forward for one ticker. Returns (row dict, choices list)."""
     pairs = pairs or pair_list()
     results = run_pairs(prices, rf_daily, pairs)
     ret = prices.pct_change()

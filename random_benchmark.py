@@ -1,8 +1,6 @@
-"""Random-timing benchmark for the moving average crossover. Added after the first version (see UPGRADE_PLAN.md).
-
-For every sweep cell, 500 random long-or-flat paths (two-state Markov chain) have the same share of days in the
-market and the same average holding period as the strategy, pay the same costs and earn the same cash rate.
-"""
+# Does the crossover's timing do anything, or is it just "in the market p% of the time"?
+# For each sweep cell: 500 random in/out paths with the same p and average holding period,
+# same costs, same cash rate. Then rank the real strategy among them. Plan in UPGRADE_PLAN.md.
 import json
 import os
 import time
@@ -18,12 +16,9 @@ SEED_BASE = 20261126
 
 
 def markov_paths(p, H, n_days, n_paths, rng):
-    """Boolean array (n_days, n_paths) of in-market states.
-
-    q = 1 / H is the chance of leaving on a day when in. a = q p / (1 - p) is the chance of entering on a day
-    when out. Day 0 is in with probability p. One uniform draw per day and path is used for both cases.
-    Returns None if a > 1.
-    """
+    # leave with prob q = 1/H when in, enter with prob a when out.
+    # a = q p / (1 - p) makes the stationary share of in-days equal p.
+    # if a > 1 there's no chain that matches, caller skips the cell
     q = 1.0 / H
     a = q * p / (1.0 - p)
     if a > 1.0:
@@ -38,7 +33,6 @@ def markov_paths(p, H, n_days, n_paths, rng):
 
 
 def random_metrics(ret, rf, x, cost_bps):
-    """CAGR and Sharpe of every random path. ret and rf are arrays of length n_days, x is (n_days, n_paths)."""
     xf = x.astype(float)
     prev = np.vstack([np.zeros((1, xf.shape[1])), xf[:-1]])
     r = ret[:, None] * xf + rf[:, None] * (1 - xf) - np.abs(xf - prev) * cost_bps / 1e4
@@ -50,7 +44,6 @@ def random_metrics(ret, rf, x, cost_bps):
 
 
 def percentile(strategy_value, random_values):
-    """Percentage of random paths with a value below the strategy's."""
     return float(100 * np.mean(np.asarray(random_values) < strategy_value))
 
 

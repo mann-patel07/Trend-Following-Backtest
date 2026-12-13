@@ -1,8 +1,5 @@
-"""Moving-average crossover backtest, extracted from archive/archive_original_v1.ipynb.
-
-Same logic as v1's notebook cells, moved into reusable functions so v2's
-parameter sweep and analysis notebooks don't have to copy-paste it.
-"""
+# Crossover backtest. Started as cells in archive/archive_original_v1.ipynb,
+# pulled out here so the sweep and the notebooks share one copy.
 
 import os
 import warnings
@@ -12,14 +9,7 @@ import yfinance as yf
 
 
 def load_prices(ticker, start, end, cache_dir="data", refresh=False):
-    """Download adjusted daily closes for `ticker` between `start` and `end`.
-
-    Uses yfinance with auto_adjust=True (split/dividend adjusted), flattens
-    the MultiIndex columns yfinance returns, and caches the result to
-    `{cache_dir}/{ticker}_{start}_{end}.csv`. Later calls read from that
-    cache instead of re-downloading, unless `refresh=True`. Returns a Series
-    of closing prices indexed by date.
-    """
+    # cached so re-runs give the same numbers even if yfinance revises history
     os.makedirs(cache_dir, exist_ok=True)
     cache_path = os.path.join(cache_dir, f"{ticker}_{start}_{end}.csv")
 
@@ -37,18 +27,8 @@ def load_prices(ticker, start, end, cache_dir="data", refresh=False):
 
 
 def load_risk_free(index, cache_dir="data", refresh=False):
-    """Load the ^IRX (13-week T-bill) daily rate aligned to `index`.
-
-    Downloads once for the date span covered by `index` and caches to CSV
-    the same way `load_prices` does. If the download fails for any reason,
-    or returns an empty frame or no usable `Close` values, or the cached file
-    is empty or has no usable values, falls back to a flat 4% annual rate,
-    matching v1's fallback behavior. An empty download is not cached.
-    Returns a daily rate series (annual rate / 252) reindexed and
-    forward-filled onto `index`. If the first dates of `index` come before the
-    first available rate, they get that first rate (back-filled) and a warning
-    gives the number of days filled.
-    """
+    # ^IRX is quoted in percent per year. Falls back to flat 4% if the download
+    # is broken or empty (same as v1). An empty download is never cached.
     os.makedirs(cache_dir, exist_ok=True)
     start = index.min().strftime("%Y-%m-%d")
     end = index.max().strftime("%Y-%m-%d")
@@ -90,32 +70,8 @@ def load_risk_free(index, cache_dir="data", refresh=False):
 
 
 def backtest(prices, short, long, cost_bps=5.0, rf_daily=None, lag=1):
-    """Run a moving-average crossover backtest on a price series.
-
-    Signal is 1 when the `short`-day SMA is above the `long`-day SMA, 0
-    otherwise. Position is the signal lagged by one day, so a day's return
-    is only earned using information known at the start of that day (no
-    look-ahead). Cash earns `rf_daily` on days the position is flat. A
-    transaction cost of `cost_bps` basis points (one-way) is charged on
-    `position.diff().abs()` every time the position changes.
-
-    Warm-up rows (before the `long`-day SMA is available) are dropped
-    before the position is computed. The first remaining row has no prior-day
-    signal to shift from, so the position starts flat (0) on that row. That
-    day earns the cash rate, and if the first signal is long, the entry cost
-    is charged on the next row, when the position becomes 1. Buy-and-hold and
-    the strategy therefore cover the same dates.
-
-    `lag` is the number of days between the signal and the position.
-    `lag=1` fills at the close of the signal day, which is the same close the
-    signal is computed from. `lag=2` fills at the next day's close. `lag`
-    must be an integer of 1 or more.
-
-    Returns a DataFrame indexed like `prices` with columns: close,
-    sma_short, sma_long, signal, position, ret, strat_ret, equity_bh
-    (buy-and-hold cumulative return) and equity_strategy (strategy
-    cumulative return).
-    """
+    # lag=1: trade at the close the signal was computed from (what v1 did).
+    # lag=2: trade at the next close, which is what you could actually get.
     if short >= long:
         raise ValueError(f"short window ({short}) must be < long window ({long})")
     if not isinstance(lag, int) or isinstance(lag, bool) or lag < 1:
@@ -128,12 +84,14 @@ def backtest(prices, short, long, cost_bps=5.0, rf_daily=None, lag=1):
     df["signal"] = (df["sma_short"] > df["sma_long"]).astype(int)
     df["ret"] = prices.pct_change()
 
+    # drop the warm-up so buy-and-hold and the strategy start on the same day
     df = df.dropna(subset=["sma_long"]).copy()
 
     if rf_daily is None:
         rf_daily = pd.Series(0.04 / 252, index=df.index)
     rf_daily = rf_daily.reindex(df.index).ffill()
 
+    # first row has nothing to shift from, so it starts flat and earns cash
     df["position"] = df["signal"].shift(lag).fillna(0)
     turnover = df["position"].diff().abs().fillna(0)
 
@@ -148,37 +106,25 @@ def backtest(prices, short, long, cost_bps=5.0, rf_daily=None, lag=1):
 
 
 def max_drawdown(cumulative_returns):
-    """Drawdown series and its minimum (most negative) value for an equity curve.
-
-    The running peak starts at the starting capital of 1.0, so a loss in the
-    first days counts as a drawdown. The returned series keeps the index of
-    `cumulative_returns`.
-    """
+    # clip at 1.0 so losing money in the first few days still counts as a drawdown
     peak = cumulative_returns.cummax().clip(lower=1.0)
     drawdown = (cumulative_returns - peak) / peak
     return drawdown, drawdown.min()
 
 
 def cagr(cumulative_returns, periods_per_year=252):
-    """Compound annual growth rate from a cumulative-return equity series.
-
-    Uses the count of actual (non-NaN) return periods, not raw row count.
-    Both curves from `backtest` now have a value on every row, so this equals
-    the number of rows.
-    """
+    # v1 used count() - 1 here, one day short, which is why it said 31.06% instead of 31.04%
     n_returns = cumulative_returns.count()
     n_years = n_returns / periods_per_year
     return cumulative_returns.iloc[-1] ** (1 / n_years) - 1
 
 
 def sharpe(daily_returns, rf_daily, periods_per_year=252):
-    """Annualized Sharpe ratio of `daily_returns` in excess of `rf_daily`."""
     excess = daily_returns - rf_daily
     return (excess.mean() / excess.std()) * (periods_per_year ** 0.5)
 
 
 def summarize(equity, returns, rf_daily_series):
-    """CAGR, Sharpe, max drawdown, final multiple, and drawdown series for one equity curve."""
     dd_series, dd = max_drawdown(equity)
     return {
         "CAGR": cagr(equity),
@@ -190,7 +136,6 @@ def summarize(equity, returns, rf_daily_series):
 
 
 def trade_stats(position):
-    """Round-trip trade count, average holding period, and % of days in market for a position series."""
     turnover = position.diff().abs().fillna(0)
     round_trip_trades = turnover.sum() / 2
     pct_days_in_market = position.mean() * 100

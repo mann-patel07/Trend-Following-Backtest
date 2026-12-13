@@ -1,10 +1,5 @@
-"""Parameter and universe sweep for the SMA crossover strategy.
-
-Runs the same backtest as backtest.py across a broad ticker universe and a
-grid of short/long SMA windows, to check whether v1's AAPL 20/50 result
-(strategy underperforms buy-and-hold) holds generally or is specific to
-AAPL's price path. Run as `python sweep.py`; writes results/sweep_results.csv.
-"""
+"""Is the AAPL 20/50 result an AAPL thing or a crossover thing?
+Same backtest over 29 tickers x 19 window pairs -> results/sweep_results.csv"""
 
 import os
 import warnings
@@ -58,7 +53,6 @@ LONG_WINDOWS = [50, 100, 150, 200]
 
 
 def run_sweep(lag=1):
-    """Backtest every (ticker, short, long) cell in the grid and return a results DataFrame."""
     rows = []
 
     for ticker in TICKERS:
