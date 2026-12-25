@@ -1,6 +1,6 @@
 # Moving average crossover backtest: AAPL and a 29-ticker sweep
 
-I test whether a 20/50-day long-or-flat moving average crossover beats buy-and-hold on AAPL, and whether any window pair does across 29 tickers, 19 window pairs and 2019 to 2025. In the sweep of 551 cells, the strategy beats buy-and-hold on CAGR in 7.3% of cells. In a walk-forward test that chooses the window pair each year from past data only (added after the first version), it beats buy-and-hold on Sharpe ratio for 3 of 29 tickers, with a sign test p-value of 1.5e-05. Against random in-and-out timing with the same time in the market (also added after the first version), the median percentile of the strategy's CAGR is 20.0, where 50 would mean no difference. The strategy does lower risk: its maximum drawdown is smaller than buy-and-hold's in 70.8% of cells, so it trades return for a smaller drawdown.
+This was my first project. I wanted to know if a simple 20/50-day moving average crossover (hold the stock when the 20-day average is above the 50-day, sit in cash when it isn't) does better than just buying AAPL and holding it. It doesn't. So I ran the same thing on 29 tickers and 19 window pairs over 2019 to 2025, to see if that was just an AAPL thing. It mostly wasn't. Out of 551 cells the strategy beats buy-and-hold on CAGR in only 7.3%. Then I picked the window pair each year from past data only, so no hindsight, and it beat buy-and-hold on Sharpe ratio for 3 of 29 tickers, with a sign test p-value of 1.5e-05. Last, I compared it to random in-and-out timing with the same time in the market. The median percentile of its CAGR there is 20.0, where 50 would mean no difference, so it's worse than random. The one thing it does do is lower the risk a bit. Its max drawdown is smaller than buy-and-hold's in 70.8% of cells, so you give up return to get a smaller drawdown.
 
 ## What I tested
 
@@ -13,18 +13,22 @@ I test whether a 20/50-day long-or-flat moving average crossover beats buy-and-h
 
 ### AAPL 20/50
 
+I started with just AAPL. Every trade costs 5 bps, and while the strategy is out of the stock the cash earns the 13-week T-bill rate.
+
 | | CAGR | Max drawdown | Sharpe |
 |---|---|---|---|
 | Buy-and-hold | 31.04% | -33.36% | 0.94 |
 | Strategy | 18.78% | -28.36% | 0.78 |
 
-The original notebook in `archive/` reported 31.06% and 18.81%. The small difference comes from a one-day fix to the number of years used in the CAGR.
+Buy-and-hold won on return and on Sharpe. The strategy made 18 round-trip trades, plus one that was still open when the data ends. It spent about 65% of the time in the market. I wanted to know if fees were why it lost, so in `1_AAPL_Backtest.ipynb` I ran it with and without costs. Costs only took about 1.9% off the cumulative return, which is a small part of the gap. Most of the gap is from sitting in cash on days when AAPL kept going up.
 
 ![AAPL strategy vs buy-and-hold](Images/equity_curve.png)
 
-The figure shows the growth of 1 dollar for both approaches, 2019 to 2025. Buy-and-hold beat the strategy on both raw and risk-adjusted returns. The strategy made 18 round-trip trades and one more position was still open at the end of the data. It spent about 65% of the time in the market. Transaction costs were roughly 1.9% of cumulative return (checked in `1_AAPL_Backtest.ipynb` by comparing results with and without costs), so trading fees explain only a small part of the gap. Most of it comes from days out of the market while the stock was rising.
+The plot is what 1 dollar turns into with each one, 2019 to 2025.
 
-The numbers come from the price files in `data/`, which were downloaded on 2026-09-02. The code reads those files, so a re-run gives the same numbers.
+My original notebook (it's in `archive/`) said 31.06% and 18.81%. The numbers now are a tiny bit lower because I fixed a few small bugs in `backtest.py`. The CAGR was counting one day too few, and on the strategy side the position now starts flat and both curves cover the same dates.
+
+Everything runs off the price files in `data/`, which I downloaded on 2026-09-02, so rerunning it gives the same numbers.
 
 ### The sweep
 

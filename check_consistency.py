@@ -104,6 +104,8 @@ need(f"The fixed 20/50 pair has {pct(k['fixed_20_50_cagr'])}, {k['fixed_20_50_sh
 need(f"The chosen pair changed {k['wf_pair_changes']} times", "AAPL pair changes")
 need(f"sign test p-value of {ws['sign_test_p_sharpe']:.1e}", "p-value in the first paragraph")
 need(f"on Sharpe ratio for {ws['wf_beats_bh_sharpe']} of {ws['n_tickers']} tickers, with", "first paragraph count")
+need(f"beats buy-and-hold on CAGR in only {pct((sw.edge > 0).mean(), 1)}", "first paragraph CAGR share")
+need(f"smaller than buy-and-hold's in {pct((sw.strategy_max_drawdown > sw.bh_max_drawdown).mean(), 1)} of cells, so", "first paragraph drawdown share")
 
 # ---- random timing
 rs = json.load(open(ROOT / "results/random_benchmark_summary.json"))
