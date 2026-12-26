@@ -6,8 +6,8 @@ This was my first project. I wanted to know if a simple 20/50-day moving average
 
 - The AAPL backtest: the 20/50 pair against buy-and-hold, with a 5 bps cost on every trade and the 13-week T-bill rate on cash.
 - The sweep: the same backtest on 29 tickers and 19 pairs (551 cells), and again with each trade filled one day later.
-- The walk-forward test (added after the first version, plan in `UPGRADE_PLAN.md`): each year from 2021 to 2025, choose the pair with the highest Sharpe ratio over the earlier years, and trade it that year.
-- The random-timing benchmark (added after the first version, plan in `UPGRADE_PLAN.md`): 500 random long-or-flat paths per cell with the same time in the market and holding period.
+- The walk-forward test: each year from 2021 to 2025, choose the pair with the highest Sharpe ratio over the earlier years, and trade it that year.
+- The random-timing benchmark: 500 random long-or-flat paths per cell with the same time in the market and holding period.
 
 ## Results
 
@@ -32,24 +32,27 @@ Everything runs off the price files in `data/`, which I downloaded on 2026-09-02
 
 ### The sweep
 
-Across the full sweep (29 tickers x 19 short/long combinations = 551 cells), the AAPL result is not specific to AAPL:
+So was it just AAPL? To find out I ran the exact same backtest on 29 tickers and 19 short/long window pairs, which is 551 cells. It wasn't just AAPL.
 
 - The strategy beat buy-and-hold on CAGR in 7.3% of cells, and on Sharpe in 9.4%.
-- AAPL's own 20/50 result sits at about the 17th percentile of the edge distribution (strategy CAGR minus buy-and-hold CAGR). That is worse than about 82% of the cells.
-- A 95% bootstrap interval on the mean edge across tickers is -9.4% to -6.2%, entirely below zero.
-- Boeing (BA) is the one exception, beating buy-and-hold in 63% of its parameter combinations. I have not checked why Boeing is different, and with 551 cells one exception can happen by chance (see the multiple-testing item under "What's next"). Exxon (XOM) wins in 42% and Wells Fargo (WFC) in 26%. Every other ticker, AAPL included, wins in 16% of its combinations or fewer, and 20 of the 29 tickers never beat buy-and-hold in a single one of their 19 combinations.
+- AAPL's 20/50 is at about the 17th percentile of the edge (strategy CAGR minus buy-and-hold CAGR), so it's worse than about 82% of the cells.
+- I bootstrapped the mean edge across tickers and the 95% interval is -9.4% to -6.2%. All of it is below zero.
 
-So over 2019 to 2025, in this ticker universe, the strategy gives up return on AAPL and almost everywhere tested. Its maximum drawdown is smaller than buy-and-hold's in 70.8% of the 551 cells, and its Sharpe ratio is above zero in 67.9%. See `2_Sweep_Analysis.ipynb` for the distribution plots, the parameter heatmap and the per-ticker win rates.
+Boeing (BA) is the odd one, beating buy-and-hold in 63% of its parameter combinations. I have not checked why Boeing is different, and with 551 cells you'd expect a fluke or two just by chance anyway (that's the multiple-testing point in "What's next"). Exxon (XOM) wins in 42% and Wells Fargo (WFC) in 26%. Every other ticker, AAPL included, wins in 16% of its combinations or fewer, and 20 of the 29 tickers never beat buy-and-hold in a single one of their 19 combinations.
+
+So from 2019 to 2025, with these tickers, it gives up return on AAPL and pretty much everywhere else too. It does cut the risk a little. Its max drawdown is smaller than buy-and-hold's in 70.8% of the 551 cells, and its Sharpe ratio is above zero in 67.9%. The distribution plots, the heatmap and the win rate for each ticker are in `2_Sweep_Analysis.ipynb`.
 
 ![Mean edge across the parameter grid](Images/heatmap.png)
 
-The heatmap shows the mean edge over the 29 tickers for each short and long window pair.
+Each square is the mean edge over the 29 tickers for one short and long window pair.
 
-Filling one day later. The main results fill each trade at the close of the signal day. That close is also the price the signal is computed from, so a real order could not get exactly that price. `sweep_next_close.py` runs the same study with each trade filled at the next day's close and writes `results/sweep_results_next_close.csv`. For AAPL 20/50 the strategy CAGR goes from 18.78% to 20.45%, the Sharpe ratio from 0.78 to 0.83 and the max drawdown from -28.36% to -23.21%. Buy-and-hold does not change, at 31.04% CAGR. Across the 551 cells the strategy beats buy-and-hold on CAGR in 6.9% of cells (7.3% in the main run) and on Sharpe in 10.3% (9.4%), and 19 of the 29 tickers never beat buy-and-hold on CAGR (20 in the main run). Both shares move by less than 2 percentage points, so the conclusion does not change. I only have daily closes, so I could not test a fill at the next day's open.
+One thing bugged me about all this. The main run fills every trade at the close of the signal day, but that close is the same price the signal is worked out from, so you couldn't really get it with a real order. So `sweep_next_close.py` runs the whole sweep again with each trade filled at the next day's close and saves it to `results/sweep_results_next_close.csv`. For AAPL 20/50 the strategy CAGR goes from 18.78% to 20.45%, the Sharpe ratio from 0.78 to 0.83 and the max drawdown from -28.36% to -23.21%. Buy-and-hold stays at 31.04% CAGR. Over all 551 cells it beats buy-and-hold on CAGR in 6.9% of cells (7.3% in the main run) and on Sharpe in 10.3% (9.4%), and 19 of the 29 tickers never beat buy-and-hold on CAGR (20 in the main run). Both shares move by less than 2 percentage points, so the answer doesn't change. I only have daily closes, so I couldn't try a fill at the next day's open.
 
 ### Walk-forward
 
-Added after the first version (plan in `UPGRADE_PLAN.md`). For each ticker and each year Y from 2021 to 2025, I pick the window pair with the highest Sharpe ratio (excess over T-bills) from 2020-01-01 to the end of year Y-1, and trade it during year Y. The test days are 2021 to 2025. The table gives the median over the 29 tickers (`results/walkforward_by_ticker.csv`). The hindsight row is the pair with the highest CAGR over the test days, and I did not record its Sharpe ratio or drawdown.
+The sweep has a hindsight problem. If you look at every window pair and then point at the best one, you're using data nobody would have had at the time. The walk-forward test and the random timing test below came later, and I wrote the plan for both in `UPGRADE_PLAN.md` before I ran either of them.
+
+For each ticker and each year Y from 2021 to 2025, I take the window pair with the best Sharpe ratio (excess over T-bills) from 2020-01-01 to the end of year Y-1, and trade that pair during year Y. So the test days are 2021 to 2025. The table is the median over the 29 tickers, from `results/walkforward_by_ticker.csv`. The hindsight row is the pair with the best CAGR over the test days. I didn't save its Sharpe ratio or drawdown.
 
 | Strategy | Median CAGR | Median Sharpe | Median max drawdown |
 |---|---|---|---|
@@ -58,23 +61,23 @@ Added after the first version (plan in `UPGRADE_PLAN.md`). For each ticker and e
 | Fixed 20/50 | 3.40% | 0.11 | -33.81% |
 | Hindsight best pair | 9.89% | not recorded | not recorded |
 
-Walk-forward beats buy-and-hold on Sharpe ratio for 3 of 29 tickers (two-sided sign test, p = 1.5e-05), on CAGR for 2 of 29, and on maximum drawdown for 11 of 29. It beats the fixed 20/50 pair on CAGR for 16 tickers and on Sharpe for 16. The median difference in CAGR against buy-and-hold is -9.42 percentage points, and in Sharpe ratio -0.34. The median difference in CAGR against the hindsight best pair is -7.03 percentage points, so choosing the pair with hindsight flatters the sweep. Even the hindsight best pair has a median CAGR (9.89%) below buy-and-hold (14.40%). The summary is in `results/walkforward_summary.json` and the yearly choices are in `results/walkforward_choices.csv`.
+Walk-forward beats buy-and-hold on Sharpe ratio for 3 of 29 tickers (two-sided sign test, p = 1.5e-05), on CAGR for 2 of 29, and on maximum drawdown for 11 of 29. Against the fixed 20/50 pair it's about a coin flip, winning on CAGR for 16 tickers and on Sharpe for 16. The median difference in CAGR against buy-and-hold is -9.42 percentage points, and in Sharpe ratio -0.34. The median CAGR gap to the hindsight best pair is -7.03 percentage points, so picking the pair with hindsight makes the sweep look a lot better than it really is. And even the hindsight best pair has a median CAGR (9.89%) below buy-and-hold (14.40%). The summary is in `results/walkforward_summary.json`, and the pair it picked each year is in `results/walkforward_choices.csv`.
 
-For AAPL, the walk-forward strategy has a CAGR of 0.29%, a Sharpe ratio of -0.05 and a maximum drawdown of -33.08%. Buy-and-hold over the same days has 16.12%, 0.56 and -33.36%. The fixed 20/50 pair has 5.71%, 0.22 and -28.36%. The chosen pair changed 3 times in the 4 year-to-year steps.
+On AAPL the walk-forward strategy has a CAGR of 0.29%, a Sharpe ratio of -0.05 and a maximum drawdown of -33.08%. Buy-and-hold over the same days has 16.12%, 0.56 and -33.36%. The fixed 20/50 pair has 5.71%, 0.22 and -28.36%. The chosen pair changed 3 times in the 4 year-to-year steps, so it hardly ever kept the same one.
 
 ![Walk-forward CAGR minus buy-and-hold per ticker](Images/walkforward.png)
 
-The figure shows the walk-forward CAGR minus the buy-and-hold CAGR for each ticker, sorted. 27 of the 29 bars are below zero (walk-forward beats buy-and-hold on CAGR for 2 tickers).
+Each bar is one ticker's walk-forward CAGR minus its buy-and-hold CAGR, sorted. 27 of the 29 bars are below zero, so only 2 tickers come out ahead.
 
 ### Against random timing
 
-Added after the first version (plan in `UPGRADE_PLAN.md`). For each of the 551 cells I simulate 500 random long-or-flat paths with the same share of days in the market and the same average holding period as the strategy, using a two-state Markov chain. Each path pays the same 5 bps cost and earns the same cash rate. I record where the strategy's CAGR falls among the 500 random CAGRs. If the crossover signal adds nothing beyond its time in the market, these percentiles are spread evenly from 0 to 100, with a median near 50. A pile-up near 100 means it adds something, and a pile-up near 0 means it does worse than random timing.
+The last thing I wanted to know was whether the crossover signal does anything at all, or if it's just losing because it sits out part of the time. For each of the 551 cells I made 500 random long-or-flat paths with a two-state Markov chain, set up so they have the same share of days in the market and the same average holding period as the strategy. They pay the same 5 bps cost and earn the same cash rate. Then I checked where the strategy's CAGR ranks among the 500 random CAGRs. If the signal adds nothing, those percentiles should be spread evenly from 0 to 100 with a median around 50. A pile near 100 would mean the signal helps. A pile near 0 means it's worse than random.
 
-All 551 cells were used and none was skipped. The median CAGR percentile is 20.0. In 16.0% of cells the percentile is above 50, in 0.0% above 95 and in 20.5% below 5. The median Sharpe percentile is 19.0. For AAPL 20/50 the CAGR percentile is 42.4. The numbers are in `results/random_benchmark_summary.json` and `results/random_benchmark.csv`.
+All 551 cells were used and none was skipped. The median CAGR percentile is 20.0. In 16.0% of cells the percentile is above 50, in 0.0% above 95 and in 20.5% below 5. The median Sharpe percentile is 19.0. For AAPL 20/50 the CAGR percentile is 42.4, which is better than the typical cell but still under 50. The numbers are in `results/random_benchmark_summary.json` and `results/random_benchmark.csv`.
 
 ![Percentile of the strategy CAGR among random paths](Images/random_percentiles.png)
 
-The histogram is not flat. Most cells are at low percentiles, and the dashed line shows the count expected in each 5-point bin if the percentiles were spread evenly. So the strategy mostly does worse than random timing with the same time in the market. I have not checked why. A check that would help is to split the random paths by year to see when the strategy's entries and exits cost it the most.
+The histogram is nowhere near flat. Most cells sit at low percentiles. The dashed line is the count you'd expect in each 5-point bin if the percentiles were spread evenly. So most of the time the strategy does worse than random timing with the same time in the market. I don't know why yet. Splitting the random paths by year would help, to see which years its entries and exits cost it the most.
 
 ## Limits
 
