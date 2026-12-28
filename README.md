@@ -81,67 +81,48 @@ The histogram is nowhere near flat. Most cells sit at low percentiles. The dashe
 
 ## Limits
 
-- Long/flat only, no short positions, and the full capital is committed on every trade.
-- Fills happen at the closing price of the signal day. A fill one day later is tested in "The sweep".
-- Costs are a flat 5 bps per trade. There is no slippage and no bid-ask spread.
-- The 29 tickers are today's liquid, still-listed large caps. Anything delisted, bankrupt or acquired during 2019 to 2025 is not in the universe, so the numbers likely look better than they would with those firms included. I have not measured by how much.
-- Everything is tested over one window, 2019 to 2025, which was a strong bull run for large-cap US equities.
-- The walk-forward has only 5 test years (2021 to 2025) and a training start in 2020, so the first choice uses one year of data.
-- The random paths match the time in the market and the holding period but not when the trades happen.
-- Cash earns the 13-week T-bill rate where the data exist, and a flat 4% a year if the download fails.
-- Prices and T-bill rates are cached in `data/`. Deleting the cache or passing `refresh=True` pulls fresh data and changes the numbers.
+The big one is survivorship bias. The 29 tickers are big liquid stocks that are still listed today, so anything that went bankrupt, got delisted or got bought out between 2019 and 2025 isn't in there. That probably makes the numbers look better than they should, and I haven't measured by how much.
+
+It's also all one window, 2019 to 2025, which was a strong bull run for US large caps. I can't say much about how it would do in a flat or falling market.
+
+Smaller stuff:
+
+- Long or flat only. No shorting, and it puts all the money in on every trade.
+- Costs are a flat 5 bps a trade, with no slippage or bid-ask spread.
+- Trades fill at the close of the signal day. The next-day fill in the sweep part is my only check on that.
+- The walk-forward only has 5 test years, and the first pick comes from just one year of data (2020).
+- The random paths match how much time the strategy spends in the market and how long it holds, but not when it trades.
+- Cash earns the 13-week T-bill rate, or a flat 4% a year if that download fails. The T-bill file is saved in `data/`, so a rerun doesn't hit the fallback.
 
 ## How to run
 
-Python 3.12.5 on macOS. The price and T-bill data are committed in `data/`, so everything below runs offline. A file is downloaded only if it is missing, and none is. Times were measured on my laptop with another job running.
+All the prices and T-bill rates are saved in `data/`, so this runs offline. I used Python 3.12 on my Mac.
 
-| Command | What it does | Time |
-|---|---|---|
-| `python3.12 -m venv .venv` | makes the environment | 1.5 s |
-| `pip install -r requirements.txt` | installs the packages | 19 s |
-| `python -m pytest -q` | runs the 26 tests | 1.1 s |
-| `python sweep.py` | writes `results/sweep_results.csv` | 1.9 s |
-| `python sweep_next_close.py` | writes `results/sweep_results_next_close.csv` | 1.9 s |
-| `python walkforward.py` | writes the walk-forward results and figure | 2.9 s |
-| `python random_benchmark.py` | writes the random-timing results and figure | 10.7 s |
-| `python check_consistency.py` | checks every number in this README | 1.3 s |
-| open `1_AAPL_Backtest.ipynb` and run all cells | the AAPL result | 3.3 s |
-| open `2_Sweep_Analysis.ipynb` and run all cells | the sweep analysis | 2.3 s |
+```
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python -m pytest -q
+python sweep.py
+python sweep_next_close.py
+python walkforward.py
+python random_benchmark.py
+python check_consistency.py
+```
 
-The archived `archive/archive_original_v1.ipynb` downloads its own prices, so I do not run it.
+There are 26 tests, and `check_consistency.py` checks the numbers in this README against `results/`. After that, open the two notebooks and run all the cells. If you delete `data/` or pass `refresh=True`, it downloads fresh prices and the numbers will change. The old notebook in `archive/` downloads its own prices, so I don't rerun it.
 
-Data. Prices come from yfinance with `auto_adjust=True`, and the code uses the adjusted close. The window is 2019-01-01 up to but not including 2026-01-01. The 29 tickers are the ones in `sweep.py` (28 stocks plus SPY): KO, PG, WMT, PEP, COST, XOM, CVX, COP, JPM, BAC, WFC, GS, JNJ, UNH, PFE, ABBV, BA, CAT, HON, UPS, NEE, DUK, SO, LIN, APD, FCX, AAPL, MSFT and SPY. The cash rate is the 13-week T-bill series `^IRX`, which `backtest.py` divides by 100 and by 252 to get a daily rate. The files in `data/` were downloaded on 2026-09-02.
+About the data: prices are from yfinance with `auto_adjust=True`, and I use the adjusted close. The window is 2019-01-01 up to but not including 2026-01-01. The 29 tickers are in `sweep.py` (28 stocks plus SPY): KO, PG, WMT, PEP, COST, XOM, CVX, COP, JPM, BAC, WFC, GS, JNJ, UNH, PFE, ABBV, BA, CAT, HON, UPS, NEE, DUK, SO, LIN, APD, FCX, AAPL, MSFT and SPY. The cash rate is the 13-week T-bill series `^IRX`, which `backtest.py` divides by 100 and by 252 to get a daily rate.
 
 ## Files
 
-- `README.md`: this file.
-- `UPGRADE_PLAN.md`: the plan for the walk-forward and random-timing tests, written before their results.
-- `LICENSE`: MIT license.
-- `requirements.txt`: pinned package versions.
-- `.gitignore`: files kept out of version control.
-- `backtest.py`: the backtest module (data loading and caching, the strategy, and the performance metrics).
-- `sweep.py`: runs the 29-ticker x 19-pair grid and writes `results/sweep_results.csv`.
-- `sweep_next_close.py`: the same grid with each trade filled one day later, writes `results/sweep_results_next_close.csv`.
-- `walkforward.py`: the walk-forward test.
-- `random_benchmark.py`: the random-timing benchmark.
-- `check_consistency.py`: checks the numbers in this README against the results.
-- `1_AAPL_Backtest.ipynb`: the AAPL result, using `backtest.py`.
-- `2_Sweep_Analysis.ipynb`: reads the sweep results and reports the headline numbers, distribution, heatmap and per-ticker win rates.
-- `archive/archive_original_v1.ipynb`: the original AAPL-only notebook, unchanged.
-- `tests/test_backtest.py`: 15 tests for `backtest.py`.
-- `tests/test_walkforward.py`: 5 tests for `walkforward.py`.
-- `tests/test_random_benchmark.py`: 6 tests for `random_benchmark.py`.
-- `data/`: the 29 price CSVs and the T-bill CSV.
-- `results/sweep_results.csv`, `results/sweep_results_next_close.csv`: one row per (ticker, short, long) cell.
-- `results/walkforward_by_ticker.csv`, `results/walkforward_choices.csv`, `results/walkforward_summary.json`: walk-forward results.
-- `results/random_benchmark.csv`, `results/random_benchmark_summary.json`: random-timing results.
-- `Images/equity_curve.png`, `Images/heatmap.png`: figures from the first version.
-- `Images/walkforward.png`, `Images/random_percentiles.png`: figures from the added tests.
+The backtest itself is in `backtest.py` and the scripts above write to `results/` and `Images/`. Tests are in `tests/`, and `UPGRADE_PLAN.md` is the plan I wrote before the walk-forward and random tests.
 
 ## What's next
 
-- Multiple-testing correction: with 551 cells tested, some combinations look good just by chance. Boeing's result should not be treated as a real edge until it is checked more carefully.
-- Multiple signals combined: adding something like RSI adds free parameters, and technical indicators tend to be correlated with each other. The question is whether it adds anything once the extra parameters are accounted for.
-- Position sizing: the strategy is either fully in or fully out. A version could scale the position by signal strength or volatility.
-- A survivorship-bias-free universe: testing against a point-in-time universe that includes delisted names would remove that bias, but needs data this project does not have.
-- Machine learning signals: with a few thousand daily observations across 29 correlated large-cap stocks, there is little independent signal to learn from. If it is tried, it should combine a few existing signals under walk-forward validation.
+- Correct for multiple testing. I tested 551 cells, so a few will look good just by luck. Boeing is the first one I'd check before believing it.
+- Try combining signals, like adding RSI. Every indicator brings more parameters to tune though, and they tend to move together, so it would have to beat the extra overfitting.
+- Position sizing. Right now it's all in or all out. It could scale with how strong the signal is, or with volatility.
+- Use a universe that includes delisted stocks, to get rid of the survivorship bias. I don't have that data.
+- Split the random-timing results by year, to see where the entries and exits hurt the most.
+- Maybe machine learning at some point, but a few thousand days of 29 stocks that mostly move together isn't much to learn from. If I try it, it'd be a few of the signals I already have, under walk-forward.

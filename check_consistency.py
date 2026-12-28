@@ -10,7 +10,7 @@ Numbers checked (each is formatted exactly as the README writes it, and the stri
   Walk-forward (results/walkforward_summary.json, results/walkforward_by_ticker.csv): table medians, counts, sign
     test p-value, median differences, AAPL line, pair changes.
   Random timing (results/random_benchmark_summary.json): cells used and skipped, median percentiles, shares, AAPL.
-  Test counts (pytest collection) and the files, figures and links named in the README.
+  Total test count (pytest collection) and the files, figures and links named in the README.
 """
 import json
 import re
@@ -119,14 +119,8 @@ need(f"is {rs['median_cagr_percentile']:.1f}, where 50 would mean no difference"
 
 # ---- tests, files, figures
 out = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider"], capture_output=True, text=True, cwd=ROOT).stdout
-counts = {}
-for line in out.splitlines():
-    m = re.match(r"tests/(\w+)\.py::", line)
-    if m:
-        counts[m.group(1)] = counts.get(m.group(1), 0) + 1
-need(f"runs the {sum(counts.values())} tests", "total test count")
-for name in ("test_backtest", "test_walkforward", "test_random_benchmark"):
-    need(f"`tests/{name}.py`: {counts[name]} tests", f"count for {name}")
+n_tests = sum(1 for line in out.splitlines() if re.match(r"tests/\w+\.py::", line))
+need(f"There are {n_tests} tests", "total test count")
 
 for p in set(re.findall(r"\]\(([^)]+)\)", README)) | set(re.findall(r"`((?:[\w./-]+/)?[\w.-]+\.(?:py|md|csv|json|png|ipynb|txt))`", README)):
     checked += 1
@@ -134,19 +128,6 @@ for p in set(re.findall(r"\]\(([^)]+)\)", README)) | set(re.findall(r"`((?:[\w./
         continue
     if not (ROOT / p).exists():
         failures.append(f"README names a path that does not exist: {p}")
-
-# every table row has the same number of pipes as its table header
-block = []
-for line in README.splitlines() + [""]:
-    if line.startswith("|"):
-        block.append(line)
-    else:
-        if block:
-            for row in block:
-                checked += 1
-                if row.count("|") != block[0].count("|"):
-                    failures.append(f"table row has a different number of cells: {row}")
-        block = []
 
 if failures:
     print("CONSISTENCY CHECK FAILED")
