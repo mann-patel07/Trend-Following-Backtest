@@ -24,13 +24,13 @@ def run_pairs(prices, rf_daily, pairs, cost_bps=sweep.COST_BPS):
 
 
 def choose_pair(results, rf, year, first_train_year=FIRST_TRAIN_YEAR):
-    # ties -> smaller long window, then smaller short window, so the choice is deterministic
+    # on a tie take the smaller long window, then the smaller short one, so the pick never changes between runs
     best = None
     for (s, l), res in results.items():
         days = res.index[(res.index.year >= first_train_year) & (res.index.year <= year - 1)]
         score = round(float(bt.sharpe(res["strat_ret"][days], rf[days])), 12)
-        # A pair that is flat on every training day has zero excess return and an undefined Sharpe ratio.
-        # It ranks below every pair with a defined score.
+        # a pair that's flat every training day has no excess return, so its Sharpe is NaN.
+        # I rank it below every pair that has a real score
         key = (math.inf if math.isnan(score) else -score, l, s)
         if best is None or key < best[0]:
             best = (key, s, l, score)

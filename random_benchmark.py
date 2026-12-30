@@ -18,7 +18,7 @@ SEED_BASE = 20261126
 def markov_paths(p, H, n_days, n_paths, rng):
     # leave with prob q = 1/H when in, enter with prob a when out.
     # a = q p / (1 - p) makes the stationary share of in-days equal p.
-    # if a > 1 there's no chain that matches, caller skips the cell
+    # if a > 1 no chain can match, so the caller skips the cell
     q = 1.0 / H
     a = q * p / (1.0 - p)
     if a > 1.0:
