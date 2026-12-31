@@ -21,12 +21,12 @@ COST_BPS = 5.0
 #
 # NOTE ON SURVIVORSHIP BIAS: this is today's list of liquid, still-listed
 # large caps. Companies that were delisted, went bankrupt, or were acquired
-# during 2019-2026 aren't in this universe, so the sweep skews toward
-# "the market's winners" rather than a neutral cross-section of everything
-# that existed in 2019. Any edge found here likely looks better than it would
-# with delisted firms included, and I have not measured by how much -- a
-# survivorship-bias-free universe would need point-in-time constituent data
-# this project doesn't have.
+# during 2019-2026 aren't in this universe, so it leans toward the market's
+# winners. That probably makes the strategy look worse against buy-and-hold.
+# Buy-and-hold rides a collapsing stock all the way down, but a crossover gets
+# out partway through the fall. I haven't measured by how much, because a
+# universe without this bias needs point-in-time constituent data this project
+# doesn't have.
 TICKERS = [
     # Consumer staples
     "KO", "PG", "WMT", "PEP", "COST",

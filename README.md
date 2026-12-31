@@ -81,7 +81,7 @@ The histogram is nowhere near flat. Most cells sit at low percentiles. The dashe
 
 ## Limits
 
-The big one is survivorship bias. The 29 tickers are big liquid stocks that are still listed today, so anything that went bankrupt, got delisted or got bought out between 2019 and 2025 isn't in there. That probably makes the numbers look better than they should, and I haven't measured by how much.
+The big one is survivorship bias. The 29 tickers are big liquid stocks that are still listed today, so anything that went bankrupt, got delisted or got bought out between 2019 and 2025 isn't in there. That probably makes the strategy look worse against buy-and-hold. Buy-and-hold rides a collapsing stock all the way down, but a crossover gets out partway through the fall, so the stocks I left out are the ones where the strategy would have helped most. I haven't measured by how much.
 
 It's also all one window, 2019 to 2025, which was a strong bull run for US large caps. I can't say much about how it would do in a flat or falling market.
 
